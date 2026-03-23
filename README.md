@@ -116,8 +116,8 @@ host_id: {HOST.ID}
 
 
 
-Лицензия
+### Лицензия
 MIT
 
-Благодарности
+### Благодарности
 Основано на sergkstudio/zabbix-telegram-notification
