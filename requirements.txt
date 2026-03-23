@@ -1,0 +1,8 @@
+flask==2.3.3
+redis==5.0.1
+pyTelegramBotAPI==4.32.0
+Pillow==12.1.1
+requests==2.32.5
+python-dotenv==1.0.0
+urllib3==2.6.3
+PySocks==1.7.1

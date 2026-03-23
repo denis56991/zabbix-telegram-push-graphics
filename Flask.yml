@@ -1,0 +1,121 @@
+zabbix_export:
+  version: '7.4'
+  media_types:
+    - name: Flask
+      type: WEBHOOK
+      parameters:
+        - name: Message
+          value: '{ALERT.MESSAGE}'
+        - name: Subject
+          value: '{ALERT.SUBJECT}'
+        - name: To
+          value: '{ALERT.SENDTO}'
+      script: |
+        var Flask = {
+            webhook_url: 'http://172.18.2.162:5000/webhook', // ← ЗДЕСЬ ТВОЙ URL
+            chat_id: null,
+            message: null,
+        
+            sendMessage: function () {
+                var params = {
+                    chat_id: Flask.chat_id,
+                    subject: Flask.subject,
+                    message: Flask.message
+                };
+                var data,
+                    response,
+                    request = new HttpRequest();
+        
+                // Логируем отправку запроса
+                Zabbix.log(4, 'Sending request to Flask: ' + Flask.webhook_url);
+                
+                request.addHeader('Content-Type: application/json');
+                data = JSON.stringify(params);
+                
+                // Выполняем POST-запрос
+                response = request.post(Flask.webhook_url, data);
+                
+                // Логируем код ответа
+                Zabbix.log(4, 'HTTP code: ' + request.getStatus());
+        
+                try {
+                    response = JSON.parse(response);
+                } catch (error) {
+                    response = null;
+                }
+        
+                // Обработка ошибок HTTP
+                if (request.getStatus() !== 200 || response === null) {
+                    throw 'Ошибка отправки: статус ' + request.getStatus() + '\n' + response;
+                }
+            }
+        };
+        
+        try {
+            var params = JSON.parse(value);
+        
+            // Проверка наличия параметров
+            if (typeof params.To === 'undefined') {
+                throw 'Некорректное значение параметра "To": параметр отсутствует';
+            }
+            if (typeof params.Subject === 'undefined') {
+                throw 'Некорректное значение параметра "Subject": параметр отсутствует';
+            }
+            if (typeof params.Message === 'undefined') {
+                throw 'Некорректное значение параметра "Message": параметр отсутствует';
+            }
+        
+            Flask.chat_id = params.To;        // сюда придет {ALERT.SENDTO} = -791975616
+            Flask.subject = params.Subject;    // сюда придет {ALERT.SUBJECT}
+            Flask.message = params.Message;    // сюда придет {ALERT.MESSAGE}
+        
+            // Логируем сообщение для отправки
+            Zabbix.log(4, '[Flask Webhook] Chat ID: ' + Flask.chat_id);
+            Zabbix.log(4, '[Flask Webhook] Subject: ' + Flask.subject);
+            Zabbix.log(4, '[Flask Webhook] Message: ' + Flask.message);
+        
+            // Отправляем сообщение
+            Flask.sendMessage();
+        
+            return 'OK';
+        } catch (error) {
+            Zabbix.log(4, '[Flask Webhook] Ошибка отправки: ' + error);
+            throw 'Отправка не удалась: ' + error + '.';
+        }
+      timeout: 10s
+      message_templates:
+        - event_source: TRIGGERS
+          operation_mode: PROBLEM
+          subject: problem
+          message: |
+            trigger_name: {TRIGGER.NAME}
+            host_name: {HOST.NAME}
+            host_ip: {HOST.IP}
+            severity: {TRIGGER.SEVERITY}
+            event_time: {EVENT.TIME}
+            last_value: {ITEM.VALUE}
+            event_id: {EVENT.ID}
+            item_id: {ITEM.ID}
+        - event_source: TRIGGERS
+          operation_mode: RECOVERY
+          subject: recovery
+          message: |
+            trigger_name: {TRIGGER.NAME}
+            host_name: {HOST.NAME}
+            host_ip: {HOST.IP}
+            recovery_time: {EVENT.RECOVERY.DATE} в {EVENT.RECOVERY.TIME}
+            event_age: {EVENT.AGE}
+            event_id: {EVENT.ID}
+        - event_source: TRIGGERS
+          operation_mode: UPDATE
+          subject: update
+          message: |
+            user: {USER.FULLNAME}
+            action: {EVENT.UPDATE.ACTION}
+            event_message: {EVENT.UPDATE.MESSAGE}
+            host_ip: {HOST.IP}
+            severity: {TRIGGER.SEVERITY}
+            event_time: {EVENT.UPDATE.DATE} в {EVENT.UPDATE.TIME}
+            last_value: {ITEM.LASTVALUE}
+            event_age: {EVENT.AGE}
+            event_id: {EVENT.ID}
